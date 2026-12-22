@@ -155,14 +155,7 @@ header .wrap {
 .tools {
   gap: 14px;
 }
-.demo {
-  background: #f3f1ec;
-  color: #66615b;
-  font-size: 13px;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 7px;
-}
+
 nav {
   height: 100%;
   gap: clamp(24px, 3vw, 52px);
@@ -832,11 +825,7 @@ footer:has(.mini) {
     gap: 5px;
     margin-right: -8px;
   }
-  .demo {
-    font-size: 12px;
-    padding: 0 9px;
-    min-height: 27px;
-  }
+
   main.wrap {
     padding-top: 14px;
   }
@@ -1054,10 +1043,7 @@ footer:has(.mini) {
     background: #fff6ec;
     color: #241e18;
   }
-  .demo {
-    color: #f3e8e1;
-    background: #3a3633;
-  }
+
   .delete {
     color: #ff9879;
   }

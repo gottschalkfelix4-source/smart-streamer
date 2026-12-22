@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { seed, Demo } from './fixture.js'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync } from 'node:fs'
 import { once } from 'node:events'
@@ -15,6 +16,7 @@ function temp() {
   return mkdtempSync('.check/api-')
 }
 async function client(t, dir = temp(), engine) {
+  if (engine === undefined) engine = seed(dir)
   const server = createApp({ engine, dir }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
@@ -169,7 +171,7 @@ test('Music Assistant API contract, connected providers and group confirmation b
   const api = await client(t, temp(), ma)
   let state = await api('state')
   assert.equal(state.players.length, 2)
-  assert.equal(state.demo, false)
+  assert.equal(state.connection, 'online')
   assert.equal(state.providers.length, 4)
   await api('layout', { type: 'room', name: 'Alle', speakers: ['P1', 'P2'] })
   state = await api('state')

@@ -28,6 +28,8 @@ import {
 } from './ui'
 import '@fontsource-variable/manrope'
 import './style.css'
+import './setup.css'
+import { Wizard, SettingsPanel } from './Setup'
 
 async function api(path, body, signal) {
   const r = await fetch('/api/' + path, {
@@ -55,7 +57,7 @@ function Discover({ data, source, select, play, toggle, open }) {
   const connected = data.providers.includes(source)
   useEffect(() => {
     display(null)
-    if (!connected || (!q.trim() && !data.demo)) return
+    if (!connected || !q.trim()) return
     const c = new AbortController()
     const timer = setTimeout(
       () =>
@@ -76,7 +78,7 @@ function Discover({ data, source, select, play, toggle, open }) {
       clearTimeout(timer)
       c.abort()
     }
-  }, [q, source, connected, data.demo])
+  }, [q, source, connected])
   return (
     <>
       <h1>Musik suchen</h1>
@@ -101,7 +103,6 @@ function Discover({ data, source, select, play, toggle, open }) {
               value={q}
             />
           </label>
-          {data.demo && <p>Demo ohne Ton · Suche in Beispieltiteln</p>}
           {result?.items?.length ? (
             <Tracks {...{ data, play, toggle }} items={result.items} />
           ) : (
@@ -109,7 +110,7 @@ function Discover({ data, source, select, play, toggle, open }) {
               {result?.error ||
                 (result
                   ? 'Keine Treffer.'
-                  : q.trim() || data.demo
+                  : q.trim()
                     ? 'Suche …'
                     : 'Suche nach einem Titel oder Sender.')}
             </p>
@@ -126,47 +127,11 @@ function Discover({ data, source, select, play, toggle, open }) {
     </>
   )
 }
-function Setup({ data }) {
-  return (
-    <div className="setup">
-      <h3>{data.demo ? 'Demo ohne Audio' : 'Mit Music Assistant verbunden'}</h3>
-      <p>
-        {data.demo
-          ? 'Du steuerst simulierte Geräte. Für die Wiedergabe im Heimnetz MA_URL und MA_TOKEN in der .env des Servers setzen und neu starten.'
-          : 'Musikquellen und AirPlay-Kopplung verwaltest du in Music Assistant.'}
-      </p>
-      {Object.entries(labels).map(([k, name]) => (
-        <div key={k}>
-          {name}
-          <small>
-            {data.demo
-              ? 'Demo'
-              : !data.providers.includes(k)
-                ? 'Nicht eingerichtet'
-                : k === 'radiode'
-                  ? 'Sendersuche'
-                  : 'Verbunden'}
-          </small>
-        </div>
-      ))}
-      <h3>AirPlay</h3>
-      <p>
-        Aktiviere AirPlay in Music Assistant und kopple die Geräte, falls eine
-        PIN erforderlich ist. Weise sie unter „Räume“ einem Raum zu. Bei
-        mehreren Protokollen AirPlay als Ausgabe wählen.
-      </p>
-      <h3>Auf dem iPhone</h3>
-      <p>
-        Öffne die HTTPS-Adresse in Safari und wähle „Teilen“ → „Zum
-        Home-Bildschirm“ → „Als Web-App öffnen“.
-      </p>
-    </div>
-  )
-}
 function App() {
+  const [setup, showSetup] = useState(null)
   const [data, setData] = useState()
   const [page, setPage] = useState('home')
-  const [source, select] = useState('spotify')
+  const [source, select] = useState('radiode')
   const [modal, open] = useState('')
   const [entry, editEntry] = useState()
   const [selection, choose] = useState(() => localStorage.getItem('output'))
@@ -301,6 +266,23 @@ function App() {
     }
     if (await control('start', undefined, item.id)) go('home')
   }
+  if (data.connection !== 'online' || (setup ?? !data.onboarded)) {
+    return (
+      <Wizard
+        {...{ data, refresh, api, busy, problem: offline || problem }}
+        close={() => {
+          showSetup(false)
+          go('home')
+        }}
+        save={async (body) => {
+          if (await mutate('setup', body)) {
+            showSetup(false)
+            go('home')
+          }
+        }}
+      />
+    )
+  }
   const trackProps = { data, play, toggle }
   function nav() {
     return (
@@ -332,11 +314,6 @@ function App() {
           </button>
           {nav()}
           <div className="tools">
-            {data.demo && (
-              <button className="demo" onClick={() => open('settings')}>
-                Demo
-              </button>
-            )}
             <button aria-label="Einstellungen" onClick={() => open('settings')}>
               <Settings size={22} />
             </button>
@@ -349,6 +326,11 @@ function App() {
         </div>
       )}
       <main className="wrap" aria-busy={busy}>
+        {page === 'home' && !data.onboarded && (
+          <button className="link" onClick={() => showSetup(true)}>
+            Einrichtung fortsetzen <ChevronRight size={16} />
+          </button>
+        )}
         {page !== 'home' && (
           <button className="target" onClick={() => open('output')}>
             <Airplay size={18} />
@@ -524,7 +506,13 @@ function App() {
           {modal === 'levels' ? (
             <Levels {...{ data, output, control, busy }} />
           ) : modal === 'settings' ? (
-            <Setup data={data} />
+            <SettingsPanel
+              data={data}
+              wizard={() => {
+                open('')
+                showSetup(true)
+              }}
+            />
           ) : modal === 'output' ? (
             <>
               <OutputList {...props} />

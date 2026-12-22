@@ -1,6 +1,6 @@
 # Democover
 
-[Original](artwork.png) und [Webversion](public/sun.webp) des Covers für „Higher Ground“. Das Original wurde mit dem integrierten Bildgenerator erstellt.
+[Original](artwork.png) und [Webversion](artwork/sun.webp) des Covers für „Higher Ground“. Das Original wurde mit dem integrierten Bildgenerator erstellt.
 
 ## Prompt
 

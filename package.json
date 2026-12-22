@@ -1,12 +1,13 @@
 {
   "name": "smart-streamer",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
+    "check:wizard": "node test/wizard.js",
     "check:ui": "node test/browser.js"
   },
   "engines": {

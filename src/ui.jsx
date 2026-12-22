@@ -31,7 +31,7 @@ export const labels = {
   radiode: 'radio.de',
   tunein: 'TuneIn',
 }
-function Brand({ source }) {
+export function Brand({ source }) {
   if (source === 'spotify')
     return (
       <svg viewBox="0 0 32 32">
@@ -258,7 +258,9 @@ export function Editor({ data, entry, save, remove, busy }) {
         return (
           <label className="check" key={o.id}>
             <input
-              disabled={!!assigned}
+              disabled={
+                !!assigned || (!group && !ids.includes(o.id) && !o.available)
+              }
               type="checkbox"
               checked={ids.includes(o.id)}
               onChange={(e) =>

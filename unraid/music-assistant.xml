@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>music-assistant</Name>
+  <Repository>ghcr.io/music-assistant/server:2.11.1</Repository>
+  <Registry>https://github.com/music-assistant/server/pkgs/container/server</Registry>
+  <Network>host</Network>
+  <Privileged>false</Privileged>
+  <Support>https://www.music-assistant.io/</Support>
+  <Project>https://github.com/music-assistant/server</Project>
+  <Overview>Music Assistant für die Audioausgabe im Heimnetz. Hostnetz für mDNS und AirPlay. Nach der Erstinstallation sofort das erste Benutzerkonto in der Weboberfläche anlegen.</Overview>
+  <Category>MediaServer:Music</Category>
+  <WebUI>http://[IP]:8095/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/gottschalkfelix4-source/smart-streamer/main/unraid/music-assistant.xml</TemplateURL>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <Config Name="Serverdaten" Target="/data" Default="/mnt/user/appdata/music-assistant" Mode="rw" Description="Datenbank und Konfiguration ausschließlich für Music Assistant" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/music-assistant</Config>
+</Container>

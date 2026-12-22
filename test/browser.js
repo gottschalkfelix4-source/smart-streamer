@@ -1,13 +1,12 @@
 import { chromium, webkit } from 'playwright-core'
+import { seed } from './fixture.js'
 import { createApp } from '../server/app.js'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import assert from 'node:assert/strict'
 mkdirSync('.check', { recursive: true })
-const server = createApp({ dir: mkdtempSync('.check/run-') }).listen(
-  0,
-  '127.0.0.1',
-)
+const dir = mkdtempSync('.check/run-')
+const server = createApp({ dir, engine: seed(dir) }).listen(0, '127.0.0.1')
 await once(server, 'listening')
 const url = 'http://127.0.0.1:' + server.address().port
 let browser

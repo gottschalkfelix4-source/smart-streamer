@@ -1,4 +1,11 @@
-import { sources, matches } from './music.js'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+export function seed(dir) {
+  const file = join(dir, 'home.json')
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify(initial))
+  return new Demo()
+}
+import { sources, matches } from '../server/music.js'
 
 export const library = [
   ['sun', 'Higher Ground', 'Nora Vale', 'spotify', 264],
@@ -15,7 +22,6 @@ export const library = [
   source,
   duration,
   kind: duration ? 'Titel' : 'Radio',
-  image: '/' + id + (id === 'sun' ? '.webp' : '.svg'),
 }))
 export const initial = {
   rooms: ['Wohnzimmer', 'Küche', 'Schlafzimmer', 'Büro'].map((name, i) => ({
@@ -50,7 +56,7 @@ export class Demo {
     at: Date.now(),
   }))
   async providers() {
-    return sources
+    return [...sources, 'airplay']
   }
   async search(source, q) {
     return library.filter(

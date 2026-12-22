@@ -9,12 +9,12 @@ Deutschsprachige Multiroom-Steuerung für AirPlay mit einer installierbaren iPho
 Das Image `ghcr.io/gottschalkfelix4-source/smart-streamer:latest` wird nach bestandenen Tests für Linux auf AMD64 und ARM64 gebaut. Für einen bestimmten Stand gibt es den Tag `sha-<vollständige Git-Commit-ID>`.
 
 1. Das XML als `/boot/config/plugins/dockerMan/templates-user/my-smart-streamer.xml` speichern. Unter Docker → Add Container die Vorlage **smart-streamer** wählen. Der Standardport ist 3210. Die Daten liegen unter `/mnt/user/appdata/smart-streamer` und müssen für UID 99 und GID 100 schreibbar sein.
-2. Ohne Server-URL startet die Demo. Für echte Wiedergabe unter Docker → smart-streamer → Edit die Music-Assistant-URL und den Zugriffstoken setzen. Läuft Music Assistant im Hostnetz desselben Servers, passt `http://host.docker.internal:8095`.
+2. Im Template die URL von Music Assistant und einen langlebigen Zugriffstoken hinterlegen. Als Alternative zum Umgebungswert kann ein nur lesbar eingebundener Token über `MA_TOKEN_FILE` verwendet werden. Für einen Server auf demselben Host gibt es das [zusätzliche Musikserver-Template](unraid/music-assistant.xml). Beim ersten Start von Music Assistant sofort das lokale Administratorkonto über Port 8095 anlegen.
 3. Einstellungen übernehmen und aus dem Heimnetz die WebUI öffnen. Der Healthcheck prüft Webserver und Schreibzugriff, die Verbindung zu Music Assistant zeigt die App separat an.
 
 Die lokale Unraid-Vorlage kann trotz Maskierung den Token im Klartext enthalten. Sie gehört ebenso wie die Datenverzeichnisse und die Datei `.env` nicht in ein öffentliches Repository.
 
-## Lokal ausprobieren
+## Lokal starten
 
 Node.js 24 und npm verwenden. Im Projektordner ausführen
 
@@ -24,7 +24,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-[Smart Streamer öffnen](http://127.0.0.1:3210). Ohne `MA_URL` startet die Demo mit simulierten Geräten und Beispielmusik. Es gibt dabei keinen Ton. Die Demo speichert Räume, Gruppen, Favoriten und Verlauf in `data/demo.json`. Beim Neustart beginnt die simulierte Wiedergabe von vorn. Die Daten für den echten Betrieb liegen getrennt in `data/home.json`.
+[Smart Streamer öffnen](http://127.0.0.1:3210). Ohne Zugangsdaten erscheint die Verbindungsanleitung. Die Anwendung nutzt ausschließlich echte Geräte von Music Assistant. Daten aus früheren Demoversionen werden ignoriert. Räume, Gruppen, Verlauf und Favoriten liegen in `data/home.json`.
 
 ## Heimnetz einrichten
 
@@ -38,7 +38,7 @@ npm.cmd start
 
 2. In Music Assistant AirPlay aktivieren, die Geräte dort prüfen und erforderliche PIN-Kopplungen abschließen. Falls ein Lautsprecher mehrere Protokolle unterstützt, AirPlay als bevorzugte Ausgabe setzen. Der [AirPlay-Treiber](https://www.music-assistant.io/player-support/airplay/) unterstützt gemischte Gruppen aus AirPlay 1 und 2. Bei hörbarem Versatz die Synchronisationskorrektur pro Gerät anpassen. Im ersten Test bei niedriger Lautstärke jeden Lautsprecher einzeln prüfen.
 
-3. Musikdienste wie unten beschrieben einrichten. Unter Einstellungen → Profil → Sicherheit einen langlebigen Zugriffstoken erzeugen. Der zugehörige Nutzer benötigt Zugriff auf die gewünschten Geräte und Anbieter, Lesezugriff auf Bibliothek, Anbieter und Player sowie Steuerrechte für Player und Warteschlangen.
+3. Musikdienste wie unten beschrieben einrichten und für den Smart-Streamer-Nutzer freigeben. Unter Einstellungen → Profil → Sicherheit einen langlebigen Zugriffstoken erzeugen. Für einen eigenen App-Benutzer reicht eine eigene Rolle mit den Basisrechten für Musik, Geräte und Warteschlangen sowie `config.players.write` für die PIN-Kopplung. Den Token vor Ablauf in Music Assistant erneuern.
 
 4. `.env.example` einmal als `.env` kopieren. Den Token ausschließlich dort eintragen. Für den App-Container mit Music Assistant auf demselben Docker-Host etwa
 
@@ -70,6 +70,17 @@ npm.cmd start
 
 Die Serverkonfiguration richtet die Musikkonten und den PO-Token-Dienst nicht automatisch ein. Die externe radio.de-Schnittstelle und einzelne Streamadressen können sich ändern. Bei einem veralteten Radio-Favoriten den Sender erneut suchen und starten. Anbieterseitige Einschränkungen gelten auch bei mehreren Ausgaben. Spotify Soloist erlaubt pro Konto nur eine unabhängige Wiedergabe zur gleichen Zeit.
 
+## Einrichtungsassistent
+
+Beim ersten Aufruf öffnet sich die Geräteauswahl automatisch. Music Assistant erkennt AirPlay über mDNS. Die App liest die Liste alle fünf Sekunden und beim manuellen Aktualisieren erneut ein. Ein noch fehlendes Gerät einschalten und prüfen, ob Multicast im lokalen Netz funktioniert.
+
+1. Lautsprecher auswählen. Bei Geräten mit PIN-Kopplung **Koppeln** und den vierstelligen Code vom Bildschirm eingeben. Passwörter und zusätzliche Bestätigungsschritte direkt in Music Assistant erledigen.
+2. Pro Gerät einen Raumnamen eingeben. Gleiche Namen ordnen mehrere Geräte demselben Raum zu.
+3. Für mehrere Räume optional einen gemeinsamen Gruppennamen eingeben.
+4. Bei Bedarf Musikdienste in Music Assistant aktivieren und **Einrichtung abschließen** wählen. Erst dann werden die neuen Zuordnungen gespeichert. Die Einrichtung löst keine Wiedergabe aus.
+
+Über **Einstellungen → Einrichtung öffnen** lassen sich später weitere Geräte hinzufügen. Bestehende Räume werden unter **Räume** bearbeitet. Die Option **Später** öffnet die Steuerung ohne Zuordnung. MA_WEB_URL legt die vom Browser erreichbare Adresse von Music Assistant fest, standardmäßig derselbe Host auf Port 8095.
+
 ## Bedienung
 
 - Unter **Räume** einen Namen vergeben und Lautsprecher zuordnen. Jeder Lautsprecher gehört höchstens einem Raum an. Zum Verschieben zuerst die bisherige Zuordnung lösen. Geräte ohne Raum sind direkt auswählbar.
@@ -99,8 +110,7 @@ $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.check\browsers'
 .\node_modules\.bin\playwright-core.cmd install webkit
 $env:BROWSER_CHANNEL = 'webkit'
 npm.cmd run check:ui
+node test/wizard.js
 ```
 
 Der erste Browserlauf verwendet einen installierten Chrome. Die Tests starten einen eigenen Server mit Testdaten und schreiben Screenshots nach `.check`. Der API-Test simuliert Music Assistant. Für eine Abnahme im Heimnetz zusätzlich pro Dienst einen Titel bzw. Sender abspielen, eine gemischte AirPlay-Gruppe testen, getrennte Wiedergabe in zwei Räumen prüfen und das iPhone sperren. Den physischen Gleichlauf und die Kontofreigaben kann der Simulator nicht messen.
-
-[Democover und Bildprompt](COVER.md)

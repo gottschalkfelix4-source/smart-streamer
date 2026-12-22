@@ -53,7 +53,8 @@ export function normalize(raw) {
     (p) =>
       p.type !== 'group' &&
       (p.provider?.split('--')[0] === 'airplay' ||
-        p.protocols?.some((x) => x.domain === 'airplay')),
+        p.protocols?.some((x) => x.domain === 'airplay') ||
+        p.output_protocols?.some((x) => x.protocol_domain === 'airplay')),
   )
   return airplay.map((p) => {
     const media = p.current_media
@@ -64,7 +65,11 @@ export function normalize(raw) {
     return {
       id: p.player_id,
       name: p.display_name || p.name || p.player_id,
-      available: p.available !== false,
+      available: p.available !== false && !p.needs_setup,
+      model:
+        p.device_info?.model === 'Unknown model' ? null : p.device_info?.model,
+      pairing: p.needs_setup ? p.setup_reason || 'setup' : null,
+      compatible: p.can_group_with,
       volume: p.volume_level ?? null,
       playing: p.playback_state === 'playing',
       elapsed: Math.floor((p.elapsed_time || 0) + since),

@@ -8,7 +8,7 @@ import {
   renameSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { Demo, initial } from './demo.js'
+import { installPairing } from './pairing.js'
 import { Problem, matches, sources } from './music.js'
 
 const id = z.string().min(1).max(256)
@@ -124,22 +124,19 @@ export function targets(db, players) {
 function visible({ uri, ...item }) {
   return item
 }
-export function createApp({ engine = new Demo(), dir = 'data', origin } = {}) {
-  const demo = engine instanceof Demo
+export function createApp({ engine, dir = 'data', origin, webUrl } = {}) {
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, demo ? 'demo.json' : 'home.json')
+  const file = join(dir, 'home.json')
   let db = existsSync(file)
     ? JSON.parse(readFileSync(file, 'utf8'))
-    : demo
-      ? structuredClone(initial)
-      : {
-          rooms: [],
-          groups: [],
-          favorites: [],
-          recent: [],
-          last: {},
-          catalog: [],
-        }
+    : {
+        rooms: [],
+        groups: [],
+        favorites: [],
+        recent: [],
+        last: {},
+        catalog: [],
+      }
   const cache = new Map()
   function lookup(id) {
     const item = cache.get(id) || db.catalog.find((i) => i.id === id)
@@ -184,10 +181,24 @@ export function createApp({ engine = new Demo(), dir = 'data', origin } = {}) {
   })
   app.use(express.json({ limit: '16kb' }))
   app.get('/api/state', async (req, res) => {
-    const [players, providers] = await Promise.all([
-      engine.players(),
-      engine.providers(),
-    ])
+    let players = [],
+      providers = [],
+      connection = engine ? 'online' : 'setup',
+      message = ''
+    if (engine) {
+      try {
+        ;[players, providers] = await Promise.all([
+          engine.players(),
+          engine.providers(),
+        ])
+      } catch (error) {
+        connection = 'offline'
+        message =
+          error instanceof Problem
+            ? error.message
+            : 'Music Assistant ist nicht erreichbar. Prüfe Netzwerk und Server.'
+      }
+    }
     const output = players.map((p) => {
       let item = p.item
       if (item) {
@@ -210,11 +221,18 @@ export function createApp({ engine = new Demo(), dir = 'data', origin } = {}) {
       return { ...p, item }
     })
     res.json({
-      demo,
+      connection,
+      message,
+      airplay: providers.includes('airplay'),
+      serverLink: webUrl || null,
+      onboarded: db.onboarded ?? db.rooms.length > 0,
       players: output,
-      providers: [...new Set([...providers, 'radiode'])].filter((s) =>
-        sources.includes(s),
-      ),
+      providers: [
+        ...new Set([
+          ...providers,
+          ...(connection === 'online' ? ['radiode'] : []),
+        ]),
+      ].filter((s) => sources.includes(s)),
       rooms: db.rooms,
       groups: db.groups,
       targets: targets(db, players),
@@ -222,15 +240,19 @@ export function createApp({ engine = new Demo(), dir = 'data', origin } = {}) {
       favorites: db.favorites.map((k) => visible(lookup(k))),
     })
   })
+  app.use('/api', (req, res, next) => {
+    if (!engine)
+      return res
+        .status(503)
+        .json({ error: 'Bitte zuerst Music Assistant verbinden.' })
+    next()
+  })
+  installPairing(app, engine)
   app.get('/api/search', async (req, res) => {
     const { source, q } = z
       .object({
         source: z.enum(sources),
-        q: z
-          .string()
-          .trim()
-          .min(demo ? 0 : 1)
-          .max(120),
+        q: z.string().trim().min(1).max(120),
       })
       .parse(req.query)
     const results = await engine.search(source, q)
@@ -259,6 +281,62 @@ export function createApp({ engine = new Demo(), dir = 'data', origin } = {}) {
       busy = false
     }
   }
+  app.post(
+    '/api/setup',
+    exclusive(async (body) => {
+      const { assignments, group } = z
+        .object({
+          assignments: z.array(z.object({ speaker: id, room: name })).max(128),
+          group: name.optional(),
+        })
+        .parse(body)
+      const players = await engine.players()
+      change((d) => {
+        const affected = new Set()
+        for (const { speaker, room } of assignments) {
+          const player = players.find((p) => p.id === speaker)
+          ensure(
+            player?.available,
+            'Ein ausgewählter Lautsprecher ist nicht mehr verfügbar.',
+          )
+          ensure(
+            !d.rooms.some((r) => r.speakers.includes(speaker)),
+            'Ein Gerät wurde bereits zugewiesen. Bitte Auswahl aktualisieren.',
+          )
+          const found = d.rooms.find(
+            (r) => r.name.toLowerCase() === room.toLowerCase(),
+          )
+          saveLayout(
+            d,
+            {
+              type: 'room',
+              id: found?.id,
+              name: found?.name || room,
+              speakers: [...(found?.speakers || []), speaker],
+            },
+            players,
+          )
+          affected.add((found || d.rooms.at(-1)).id)
+        }
+        if (group) {
+          ensure(
+            affected.size >= 2,
+            'Eine Gruppe braucht mindestens zwei Räume.',
+          )
+          saveLayout(
+            d,
+            { type: 'group', name: group, rooms: [...affected] },
+            players,
+          )
+        }
+        ensure(
+          d.rooms.some((r) => r.speakers.length),
+          'Bitte mindestens einen Lautsprecher zuordnen.',
+        )
+        d.onboarded = true
+      })
+    }),
+  )
   app.post(
     '/api/layout',
     exclusive(async (body) => {
@@ -296,6 +374,12 @@ export function createApp({ engine = new Demo(), dir = 'data', origin } = {}) {
           'Mindestens ein Gerät hat keine regelbare Lautstärke.',
         )
       if (cmd.action === 'start') {
+        const leader = players.find((p) => p.id === ids[0])
+        if (Array.isArray(leader.compatible) && !matches(players, ids))
+          ensure(
+            ids.slice(1).every((id) => leader.compatible.includes(id)),
+            'Diese Geräte können aktuell nicht synchron spielen. Bitte Ausgabeprotokolle prüfen.',
+          )
         const item = lookup(cmd.item)
         await engine.play(ids, item, players)
         change((d) => {

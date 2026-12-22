@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>smart-streamer</Name>
+  <Repository>ghcr.io/gottschalkfelix4-source/smart-streamer:latest</Repository>
+  <Registry>https://github.com/gottschalkfelix4-source/smart-streamer/pkgs/container/smart-streamer</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/gottschalkfelix4-source/smart-streamer/issues</Support>
+  <Project>https://github.com/gottschalkfelix4-source/smart-streamer</Project>
+  <Overview>AirPlay-Multiroom-Steuerung mit iPhone-PWA. Für die echte Wiedergabe Music Assistant verbinden. Ohne Server-URL läuft die Demo ohne Ton. Nur in vertrauenswürdigen Netzen verwenden.</Overview>
+  <Category>MediaApp:Music MediaServer:Music</Category>
+  <WebUI>http://[IP]:[PORT:3210]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/gottschalkfelix4-source/smart-streamer/main/unraid/smart-streamer.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/gottschalkfelix4-source/smart-streamer/main/public/icon-192.png</Icon>
+  <ExtraParams>--user=99:100 --restart=unless-stopped --add-host=host.docker.internal:host-gateway</ExtraParams>
+  <Config Name="Weboberfläche" Target="3210" Default="3210" Mode="tcp" Description="HTTP-Port im Heimnetz" Type="Port" Display="always" Required="true" Mask="false">3210</Config>
+  <Config Name="App-Daten" Target="/app/data" Default="/mnt/user/appdata/smart-streamer" Mode="rw" Description="Räume, Gruppen, Favoriten und Verlauf. Schreibbar für UID 99." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/smart-streamer</Config>
+  <Config Name="Music Assistant URL" Target="MA_URL" Default="" Mode="" Description="Bei Music Assistant auf demselben Host http://host.docker.internal:8095 eintragen. Leer für Demo." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Music Assistant Token" Target="MA_TOKEN" Default="" Mode="" Description="Langlebiger Zugriffstoken aus dem Music-Assistant-Profil. Nicht veröffentlichen." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="HTTPS-Adresse" Target="PUBLIC_ORIGIN" Default="" Mode="" Description="Nur bei Reverse-Proxy. Exakte Browser-Adresse ohne abschließenden Schrägstrich." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+</Container>

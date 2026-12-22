@@ -1,0 +1,24 @@
+services:
+  streamer:
+    build: .
+    restart: unless-stopped
+    environment:
+      MA_URL: ${MA_URL:-}
+      MA_TOKEN: ${MA_TOKEN:-}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3210}:3210"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - streamer-data:/app/data
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.11.1
+    profiles: ["audio"]
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - music-data:/data
+volumes:
+  streamer-data:
+  music-data:
